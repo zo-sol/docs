@@ -244,7 +244,7 @@ Fees are owner-mutable per network and read live from the contract (`utils.getBa
 
 | Fee | Default | ~USD | Charged on |
 |-----|---------|------|------------|
-| `basicFee` | 0.0005 BNB | ~$0.22 | `dbCodeIn` / `walletConnectionCodeIn` / `userInventoryCodeIn` **when the payload is inline** (<= 700 bytes) |
+| `basicFee` | 0.0005 BNB | ~$0.22 | `dbCodeIn` / `walletConnectionCodeIn` / `userInventoryCodeIn` **when the payload is inline** (≤ 700 bytes) |
 | `linkedListFee` | 0.0015 BNB | ~$0.65 | the same three functions, **when the payload is chunked** via `sendCode` |
 | `tableCreationFee` | 0.0015 BNB | ~$0.65 | `createTable` / `createPrivateTable` |
 | `discountFee` | 0.00025 BNB | ~$0.11 | replaces `basicFee` on the inline path for IQ-token holders |
