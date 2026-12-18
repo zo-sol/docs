@@ -43,6 +43,10 @@
         "pages": ["docs-robinhood"]
       },
       {
+        "group": "BNB Smart Chain",
+        "pages": ["docs-bsc"]
+      },
+      {
         "group": "Gateway",
         "pages": ["docs-gateway"]
       }

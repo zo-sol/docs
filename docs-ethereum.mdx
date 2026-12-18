@@ -8,7 +8,7 @@ This document is in progress and will be refined.
 </Note>
 
 <Warning>
-**Sepolia testnet** (default), **Monad mainnet**, and **Robinhood Chain mainnet** are supported. Ethereum mainnet is not deployed yet. Switch networks with [`setNetwork()`](#setnetwork). See [Network](#network).
+**Sepolia testnet** (default), **Monad mainnet**, **Robinhood Chain mainnet**, and **BNB Smart Chain mainnet** are supported. Ethereum mainnet is not deployed yet. Switch networks with [`setNetwork()`](#setnetwork). See [Network](#network).
 </Warning>
 
 The Ethereum port of the IQLabs SDK. Same primitives (on-chain data storage, IQDB tables, friend connections, and end-to-end encryption) built on `ethers v6` and a single deployed contract.
@@ -32,14 +32,15 @@ The SDK ships with multiple network modes. Default is `sepolia`. Switch with [`s
 | `sepolia` | 11155111 | ETH | [`0x246A08D9fdD9b3990A88eD1f2DF1A87239839F07`](https://sepolia.etherscan.io/address/0x246A08D9fdD9b3990A88eD1f2DF1A87239839F07) | `https://rpc.sepolia.org` |
 | `monad`   | 143      | MON | [`0x7ae06f87Cf93606DA2BD6A281afB28028cAE233D`](https://monadvision.com/address/0x7ae06f87Cf93606DA2BD6A281afB28028cAE233D) | `https://rpc.monad.xyz` |
 | `robinhood` | 4663    | ETH | [`0x88af59e58C7E5DcbE7cc12972B90cff3fEEF7223`](https://robinhoodchain.blockscout.com/address/0x88af59e58C7E5DcbE7cc12972B90cff3fEEF7223) | `https://rpc.mainnet.chain.robinhood.com` |
+| `bsc` | 56      | BNB | [`0x88af59e58C7E5DcbE7cc12972B90cff3fEEF7223`](https://bscscan.com/address/0x88af59e58C7E5DcbE7cc12972B90cff3fEEF7223) | `https://bsc-dataseed.bnbchain.org` |
 
 ```typescript
 import iqlabs from '@iqlabs-official/ethereum-sdk';
 
-iqlabs.setNetwork('monad'); // or 'robinhood', or 'sepolia' (default)
+iqlabs.setNetwork('monad'); // or 'robinhood', 'bsc', or 'sepolia' (default)
 ```
 
-See the [Robinhood Chain guide](/docs-robinhood) for chain-specific setup (`robinhood` requires SDK >= 0.3.0).
+See the [Robinhood Chain guide](/docs-robinhood) for chain-specific setup (`robinhood` requires SDK >= 0.3.0). See the [BNB Smart Chain guide](/docs-bsc) for `bsc` setup (requires SDK >= 0.4.5).
 
 Ethereum mainnet is not deployed yet.
 
@@ -301,11 +302,11 @@ Fees are owner-mutable per network and read from the contract by the SDK (`utils
 **Where the value goes:**
 
 - For `dbCodeIn` / `walletConnectionCodeIn` / `userInventoryCodeIn`: 100% to `feeReceiver`.
-- For `createTable`: split **31% to `feeReceiver`** / **69% to the DbRoot's `creator`**. Root creators can pin their own value (including 0) via `setRootTableCreationFee` — see below.
+- For `createTable`: split **31% to `feeReceiver`** / **69% to the DbRoot's `creator`**. Root creators can pin their own value (including 0) via `setRootTableCreationFee` (see below).
 
 **What does *not* cost anything:** `updateTableTxChainTail`, `updateConnectionTxChainTail`, `updateUserTxChainTail`, `requestConnection`, `manageConnection`, `dbInstructionCodeIn`. These are nonpayable in the current contract.
 
-`writeRow()` and `writeConnectionRow()` still fire two transactions internally (the code-in + the pointer update), but **the pointer update is now free** — the fee is collected upstream on the code-in itself, exactly once per write.
+`writeRow()` and `writeConnectionRow()` still fire two transactions internally (the code-in + the pointer update), but **the pointer update is now free**: the fee is collected upstream on the code-in itself, exactly once per write.
 
 ---
 
@@ -337,7 +338,7 @@ const txHash2 = await iqlabs.writer.codeIn(
 
 Internally, this fires:
 1. (For large data) a series of `sendCode()` calls forming the linked list
-2. `userInventoryCodeIn(handle, tailTx, ...)`: **charges the fee here** — `basicFee` if `tailTx === ""` (inline payload), otherwise `linkedListFee`
+2. `userInventoryCodeIn(handle, tailTx, ...)`: **charges the fee here**, `basicFee` if `tailTx === ""` (inline payload), otherwise `linkedListFee`
 3. `updateUserTxChainTail(myTxHash)`: free pointer bump
 
 ---
@@ -616,7 +617,7 @@ await iqlabs.writer.writeRow(signer, 'my-db', 'users', JSON.stringify({
 The table must already exist. There is no implicit creation. `writeRow` reads `txChainTail` for staleness check and reverts if the table was never created.
 </Warning>
 
-This call fires two transactions: `dbCodeIn` (write — **fee charged here**, based on payload size) and `updateTableTxChainTail` (free pointer update). The SDK awaits both before returning.
+This call fires two transactions: `dbCodeIn` (write, **fee charged here**, based on payload size) and `updateTableTxChainTail` (free pointer update). The SDK awaits both before returning.
 
 ---
 
@@ -722,7 +723,7 @@ await iqlabs.writer.clearRootTableCreationFee(signer, 'my-db');
 
 #### `transferDbRootCreator()`
 
-Current `DbRoot.creator` only. Hands ownership of the root — and its 69% share of future `tableCreationFee` collections — to a new address. Mirrors solana `transfer_db_root_creator`.
+Current `DbRoot.creator` only. Hands ownership of the root, and its 69% share of future `tableCreationFee` collections, to a new address. Mirrors solana `transfer_db_root_creator`.
 
 | **Parameters** | `signer`: `ethers.Signer` (must be current `DbRoot.creator`)<br/>`dbRootId`: database ID (string)<br/>`newCreator`: address receiving the role (non-zero) |
 |----------------|--------------------------|
@@ -732,7 +733,7 @@ Current `DbRoot.creator` only. Hands ownership of the root — and its 69% share
 await iqlabs.writer.transferDbRootCreator(signer, 'my-db', '0xNewOwner...');
 ```
 
-After the transfer the previous creator can no longer call `manageTableCreators`, `setRootTableCreationFee`, etc. — the new address has full root authority.
+After the transfer the previous creator can no longer call `manageTableCreators`, `setRootTableCreationFee`, etc. The new address has full root authority.
 
 ---
 
@@ -890,7 +891,7 @@ The data is stored on-chain as raw `bytes` (UTF-8 encoded if you pass a string).
 
 Switch the active network mode. Reader functions immediately resolve to the new chain's contract and default RPC. Writers use the provider attached to your `Signer`, so you must also point that signer at a matching RPC. Call this once at app startup (or whenever the user toggles networks).
 
-| **Parameters** | `mode`: `'sepolia' \| 'monad' \| 'monadTestnet' \| 'robinhood'`<br />`rpcUrl`: optional override (string). Omitted → use the mode's default RPC. |
+| **Parameters** | `mode`: `'sepolia' \| 'monad' \| 'monadTestnet' \| 'robinhood' \| 'bsc'`<br />`rpcUrl`: optional override (string). Omitted → use the mode's default RPC. |
 |----------------|--------------------------|
 | **Returns** | void |
 
@@ -908,7 +909,7 @@ iqlabs.setNetwork('monad', 'https://your-monad-rpc');
 
 Returns the currently active network mode.
 
-| **Returns** | `'sepolia' \| 'monad' \| 'monadTestnet' \| 'robinhood'` |
+| **Returns** | `'sepolia' \| 'monad' \| 'monadTestnet' \| 'robinhood' \| 'bsc'` |
 
 ```typescript
 console.log(iqlabs.getNetwork()); // 'sepolia' (default)
@@ -984,7 +985,7 @@ await iqlabs.writer.manageRowData(
 );
 ```
 
-Internally fires `dbInstructionCodeIn` + `updateTableTxChainTail` — both free. The contract also stamps `instructionTableTimestamps[dbRootId][tableSeed]` with the current block timestamp. Edits and deletes are gas-only.
+Internally fires `dbInstructionCodeIn` + `updateTableTxChainTail`, both free. The contract also stamps `instructionTableTimestamps[dbRootId][tableSeed]` with the current block timestamp. Edits and deletes are gas-only.
 
 ---
 
@@ -1067,11 +1068,11 @@ Read the live fee values straight from the contract. Cached per contract address
 
 | Function | Returns |
 |----------|---------|
-| `iqlabs.utils.getBasicFee(signerOrProvider)` | `bigint` — fee for inline code-in writes |
-| `iqlabs.utils.getLinkedListFee(signerOrProvider)` | `bigint` — fee for chunked code-in writes |
-| `iqlabs.utils.getTableCreationFee(signerOrProvider)` | `bigint` — contract-wide `tableCreationFee` default |
-| `iqlabs.utils.resolveCodeInFee(signerOrProvider, onChainPath)` | `bigint` — mirrors the contract's branch: `""` → basicFee, else linkedListFee |
-| `iqlabs.utils.getEffectiveTableCreationFee(signerOrProvider, dbRootId)` | `bigint` — root override if pinned, else global default |
+| `iqlabs.utils.getBasicFee(signerOrProvider)` | `bigint`, fee for inline code-in writes |
+| `iqlabs.utils.getLinkedListFee(signerOrProvider)` | `bigint`, fee for chunked code-in writes |
+| `iqlabs.utils.getTableCreationFee(signerOrProvider)` | `bigint`, contract-wide `tableCreationFee` default |
+| `iqlabs.utils.resolveCodeInFee(signerOrProvider, onChainPath)` | `bigint`, mirrors the contract's branch: `""` resolves to basicFee, else linkedListFee |
+| `iqlabs.utils.getEffectiveTableCreationFee(signerOrProvider, dbRootId)` | `bigint`, root override if pinned, else global default |
 | `iqlabs.utils.clearFeeCache()` | `void` |
 
 ```typescript
